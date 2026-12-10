@@ -37,7 +37,7 @@
 
     header {
       width: 100%;
-      max-width: 980px;
+      max-width: 1040px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -104,7 +104,7 @@
 
     .board {
       width: 100%;
-      max-width: 980px;
+      max-width: 1040px;
       background: var(--table);
       border-radius: 24px;
       padding: 18px;
@@ -205,6 +205,7 @@
       font-weight: 800;
       user-select: none;
       position: relative;
+      flex-shrink: 0;
       box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
       border: 3px solid #ffffff;
     }
@@ -216,6 +217,7 @@
       align-items: center;
       font-size: 1.15rem;
       letter-spacing: 1px;
+      cursor: pointer;
     }
 
     .card.red { background: var(--red); color: #fff; }
@@ -239,21 +241,6 @@
       font-size: 1.85rem;
       line-height: 1;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    }
-
-    .hand-card {
-      cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .hand-card:hover:not(.disabled) {
-      transform: translateY(-10px);
-      box-shadow: 0 12px 20px rgba(0, 0, 0, 0.45);
-    }
-
-    .hand-card.disabled {
-      opacity: 0.48;
-      cursor: not-allowed;
     }
 
     .status-panel {
@@ -293,10 +280,10 @@
       background: rgba(0, 0, 0, 0.22);
       border: 2px solid transparent;
       border-radius: 16px;
-      padding: 14px;
+      padding: 14px 16px 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
     .player-area.active {
@@ -312,12 +299,42 @@
       gap: 8px;
     }
 
+    /* Alle eigenen Karten in einer übersichtlichen Fächer-Reihe sichtbar */
     .player-hand {
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      min-height: 126px;
       align-items: center;
+      justify-content: flex-start;
+      min-height: 142px;
+      padding-top: 14px;
+      padding-bottom: 4px;
+      width: 100%;
+    }
+
+    .hand-card {
+      cursor: pointer;
+      margin-left: var(--overlap, 0px);
+      z-index: var(--idx, 1);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .hand-card:first-child {
+      margin-left: 0;
+    }
+
+    .hand-card:hover:not(.disabled) {
+      transform: translateY(-14px) scale(1.04);
+      z-index: 99 !important;
+      box-shadow: 0 14px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .hand-card.disabled {
+      filter: brightness(0.68);
+      cursor: not-allowed;
+    }
+
+    .hand-card.disabled:hover {
+      transform: translateY(-6px);
+      z-index: 50 !important;
     }
 
     .log-box {
@@ -334,7 +351,6 @@
       margin-bottom: 3px;
     }
 
-    /* Farbwahl-Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -342,7 +358,7 @@
       display: none;
       justify-content: center;
       align-items: center;
-      z-index: 50;
+      z-index: 120;
       padding: 16px;
     }
 
@@ -422,7 +438,7 @@
           <strong>Du</strong>
           <span class="badge" id="player-card-count">0 Karten</span>
         </div>
-        <span class="pile-label" id="player-hint">Klicke auf eine passende Karte oder ziehe vom Stapel.</span>
+        <span class="pile-label" id="player-hint">Alle deine Karten sind sichtbar – fahre mit der Maus darüber, um sie hervorzuheben.</span>
       </div>
       <div class="player-hand" id="player-hand"></div>
     </section>
@@ -455,13 +471,12 @@
       players: [],
       deck: [],
       discard: [],
-      currentTurn: 0, // 0 = Du, 1..3 = Bots
-      direction: 1,   // 1 = im Uhrzeigersinn, -1 = gegen Uhrzeigersinn
+      currentTurn: 0,
+      direction: 1,
       activeColor: null,
       gameOver: false,
       waitingForColor: false,
       pendingWildCard: null,
-      playerCalledUno: false,
       botTimers: []
     };
 
@@ -558,7 +573,6 @@
         gameOver: false,
         waitingForColor: false,
         pendingWildCard: null,
-        playerCalledUno: false,
         botTimers: []
       };
 
@@ -634,11 +648,7 @@
       }
 
       if (player.hand.length === 1) {
-        if (!player.isBot) {
-          if (!player.saidUno) {
-            // Kleiner Bonus-Check: Spieler kann noch UNO klicken, sonst zieht er bei nächster Gelegenheit
-          }
-        } else {
+        if (player.isBot) {
           player.saidUno = Math.random() < 0.85;
           addLog(player.saidUno ? `${player.name} ruft: UNO!` : `${player.name} hat UNO vergessen!`);
         }
@@ -692,10 +702,6 @@
 
       player.hand.splice(cardIndex, 1);
 
-      if (!player.isBot && player.hand.length > 1) {
-        state.playerCalledUno = false;
-      }
-
       if (!player.isBot && card.type === "wild") {
         state.waitingForColor = true;
         state.pendingWildCard = card;
@@ -737,7 +743,7 @@
       addLog(`Du ziehst eine Karte (${formatCardLabel(drawn)}).`);
 
       if (isPlayable(drawn)) {
-        addLog("Die gezogene Karte passt – du kannst sie sofort legen oder deinen Zug beenden.");
+        addLog("Die gezogene Karte passt – du kannst sie sofort legen.");
         render();
       } else {
         advanceTurn(1);
@@ -757,7 +763,6 @@
         addLog("Zu früh UNO! gerufen – 1 Strafkarte gezogen.");
       }
 
-      // Falls ein Bot gerade nur 1 Karte hat und UNO vergessen hat, kannst du ihn erwischen!
       for (const p of state.players) {
         if (p.isBot && p.hand.length === 1 && !p.saidUno) {
           const [pen] = drawFromDeck(2);
@@ -785,7 +790,6 @@
       });
 
       if (playableIndices.length > 0) {
-        // Bevorzuge Nicht-Wild-Karten, außer es passt sonst nichts
         playableIndices.sort((a, b) => {
           const ca = bot.hand[a].type === "wild" ? 1 : 0;
           const cb = bot.hand[b].type === "wild" ? 1 : 0;
@@ -825,6 +829,11 @@
       const el = document.createElement("div");
       el.className = `card ${card.color}`;
       if (options.extraClass) el.classList.add(options.extraClass);
+      if (options.styleVars) {
+        for (const [k, v] of Object.entries(options.styleVars)) {
+          el.style.setProperty(k, v);
+        }
+      }
 
       const topCorner = document.createElement("span");
       topCorner.className = "corner";
@@ -843,8 +852,17 @@
       return el;
     }
 
+    function computeOverlapMargin(cardCount, containerWidth) {
+      if (cardCount <= 1) return 0;
+      const cardWidth = 82;
+      const gap = 10;
+      const needed = cardCount * cardWidth + (cardCount - 1) * gap;
+      if (needed <= containerWidth) return gap;
+      const perStep = (containerWidth - cardWidth) / (cardCount - 1);
+      return Math.max(24, Math.min(gap, perStep));
+    }
+
     function render() {
-      // Bots
       const botsContainer = document.getElementById("bots-container");
       botsContainer.innerHTML = "";
       state.players.slice(1).forEach((bot, i) => {
@@ -871,7 +889,6 @@
         botsContainer.appendChild(box);
       });
 
-      // Mitte
       document.getElementById("draw-count").textContent = `Nachziehstapel: ${state.deck.length}`;
       const topCard = state.discard[state.discard.length - 1];
       const discardEl = document.getElementById("discard-pile");
@@ -891,7 +908,6 @@
           current.isBot ? `${current.name} ist am Zug...` : "Du bist am Zug!";
       }
 
-      // Spieler
       const me = state.players[0];
       const playerArea = document.getElementById("player-area");
       playerArea.className = "player-area" + (state.currentTurn === 0 && !state.gameOver ? " active" : "");
@@ -904,16 +920,26 @@
       const handContainer = document.getElementById("player-hand");
       handContainer.innerHTML = "";
       const myTurn = state.currentTurn === 0 && !state.gameOver && !state.waitingForColor;
+      const availableWidth = handContainer.clientWidth || 960;
+      const spacing = computeOverlapMargin(me.hand.length, availableWidth);
 
       me.hand.forEach((card, idx) => {
         const canPlay = myTurn && isPlayable(card);
         const cardEl = createCardElement(card, {
           extraClass: "hand-card" + (canPlay ? "" : " disabled"),
+          styleVars: {
+            "--overlap": idx === 0 ? "0px" : `${spacing}px`,
+            "--idx": String(idx + 1)
+          },
           onClick: canPlay ? () => playCard(0, idx) : null
         });
         handContainer.appendChild(cardEl);
       });
     }
+
+    window.addEventListener("resize", () => {
+      if (state.players.length) render();
+    });
 
     startNewGame();
   </script>
